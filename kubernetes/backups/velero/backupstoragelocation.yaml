@@ -1,0 +1,21 @@
+---
+# Emergency only. Same bucket, own prefix; the location `default` with the live
+# backups stays read-only.
+apiVersion: velero.io/v1
+kind: BackupStorageLocation
+metadata:
+  name: dr
+  namespace: velero
+spec:
+  provider: aws
+  accessMode: ReadWrite
+  objectStorage:
+    bucket: k8s-volume-backup
+    prefix: ${DR_ID}
+  credential:
+    name: velero-credentials
+    key: cloud
+  config:
+    s3ForcePathStyle: "true"
+    s3Url: ${S3_ENDPOINT}
+    region: ${S3_REGION}

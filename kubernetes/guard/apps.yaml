@@ -1,0 +1,25 @@
+---
+# Drill only. The restored apps hold real credentials and real schedules, so
+# they must not reach anything outside this cluster: no mail, no webhooks, no
+# reports, no AI calls. A deny rule wins over every allow rule from k8s-ops.
+# ClamAV is left out, it has to download its signatures.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: drill-no-internet
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:io.kubernetes.pod.namespace
+        operator: In
+        values:
+          - n8n
+          - nextcloud
+          - paperless
+      - key: k8s:app.kubernetes.io/name
+        operator: NotIn
+        values:
+          - clamav
+  egressDeny:
+    - toEntities:
+        - world

@@ -1,0 +1,24 @@
+---
+# Archive WAL again, under a name of its own (DR_ID, set by `just bootstrap`),
+# next to the live backup set and never into it.
+- op: add
+  path: /spec/postBuild
+  value:
+    substituteFrom:
+      - kind: ConfigMap
+        name: dr-settings
+- op: add
+  path: /spec/patches/-
+  value:
+    target:
+      kind: Cluster
+      name: postgres
+    patch: |-
+      - op: add
+        path: /spec/plugins
+        value:
+          - name: barman-cloud.cloudnative-pg.io
+            isWALArchiver: true
+            parameters:
+              barmanObjectName: postgres-backup
+              serverName: ${DR_ID}

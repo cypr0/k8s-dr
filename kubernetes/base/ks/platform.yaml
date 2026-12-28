@@ -1,0 +1,271 @@
+---
+# Network, certificates, storage and secrets
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cilium
+  namespace: flux-system
+spec:
+  targetNamespace: kube-system
+  path: ./kubernetes/apps/kube-system/cilium/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 10m
+  wait: false
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: cilium
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: cluster-secrets
+  patches: []
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: coredns
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: cilium
+      namespace: flux-system
+  targetNamespace: kube-system
+  path: ./kubernetes/apps/kube-system/coredns/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 10m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: coredns
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: cluster-secrets
+  patches:
+    # k8s-ops pins the ClusterIPs of its own gateway. Point the names at the
+    # Service instead, so pods reach this cluster and never the live one.
+    # `test` fails the build if the plugin list in k8s-ops changes order.
+    - target:
+        kind: HelmRelease
+        name: coredns
+      patch: |-
+        - op: test
+          path: /spec/values/servers/0/plugins/3/name
+          value: hosts
+        - op: replace
+          path: /spec/values/servers/0/plugins/3
+          value:
+            name: rewrite
+            parameters: stop name exact id.${SECRET_DOMAIN} envoy-internal.network.svc.cluster.local
+        - op: add
+          path: /spec/values/servers/0/plugins/4
+          value:
+            name: rewrite
+            parameters: stop name exact cloud.${SECRET_DOMAIN} envoy-internal.network.svc.cluster.local
+        - op: add
+          path: /spec/values/servers/0/plugins/5
+          value:
+            name: rewrite
+            parameters: stop name exact collabora.${SECRET_DOMAIN} envoy-internal.network.svc.cluster.local
+        - op: add
+          path: /spec/values/servers/0/plugins/6
+          value:
+            name: rewrite
+            parameters: stop name exact paperless.${SECRET_DOMAIN} envoy-internal.network.svc.cluster.local
+        - op: add
+          path: /spec/values/servers/0/plugins/7
+          value:
+            name: rewrite
+            parameters: stop name exact n8n.${SECRET_DOMAIN} envoy-internal.network.svc.cluster.local
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: reloader
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: cilium
+      namespace: flux-system
+  targetNamespace: kube-system
+  path: ./kubernetes/apps/kube-system/reloader/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 10m
+  wait: false
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: reloader
+  patches: []
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cert-manager
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: coredns
+      namespace: flux-system
+  targetNamespace: cert-manager
+  path: ./kubernetes/apps/cert-manager/cert-manager/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 15m
+  wait: false
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: cert-manager
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: cluster-secrets
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: cert-manager
+      namespace: cert-manager
+    - apiVersion: cert-manager.io/v1
+      kind: ClusterIssuer
+      name: letsencrypt-production
+  healthCheckExprs:
+    - apiVersion: cert-manager.io/v1
+      kind: ClusterIssuer
+      failed: status.conditions.filter(e, e.type == 'Ready').all(e, e.status == 'False')
+      current: status.conditions.filter(e, e.type == 'Ready').all(e, e.status == 'True')
+  patches: []
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: envoy-gateway
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: cert-manager
+      namespace: flux-system
+  targetNamespace: network
+  path: ./kubernetes/apps/network/envoy-gateway/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 10m
+  wait: false
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: envoy-gateway
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: cluster-secrets
+  patches:
+    - target:
+        kind: EnvoyProxy
+        name: envoy
+      patch: |-
+        - op: replace
+          path: /spec/provider/kubernetes/envoyHpa/minReplicas
+          value: 1
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: storage
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: coredns
+      namespace: flux-system
+  path: ./kubernetes/storage
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  timeout: 5m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: storage
+  patches: []
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: onepassword-connect
+  namespace: security
+spec:
+  dependsOn:
+    - name: coredns
+      namespace: flux-system
+  targetNamespace: security
+  path: ./kubernetes/apps/security/onepassword-connect/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 10m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: onepassword-connect
+  patches: []
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: external-secrets
+  namespace: security
+spec:
+  dependsOn:
+    - name: onepassword-connect
+      namespace: security
+  targetNamespace: security
+  path: ./kubernetes/apps/security/external-secrets/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 15m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: external-secrets
+  patches: []
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: external-secrets-stores
+  namespace: security
+spec:
+  dependsOn:
+    - name: external-secrets
+      namespace: security
+  targetNamespace: security
+  path: ./kubernetes/apps/security/external-secrets/stores
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 15m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: external-secrets-stores
+  healthCheckExprs:
+    - apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      failed: status.conditions.filter(e, e.type == 'Ready').all(e, e.status == 'False')
+      current: status.conditions.filter(e, e.type == 'Ready').all(e, e.status == 'True')
+  patches: []

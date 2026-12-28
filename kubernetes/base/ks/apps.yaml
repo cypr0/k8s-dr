@@ -1,0 +1,376 @@
+---
+# The apps. They wait for the database recovery and, where they own files, for the file restore.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: authentik
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: cloudnative-pg-databases
+      namespace: database
+    - name: dragonfly-cluster
+      namespace: database
+    - name: envoy-gateway
+      namespace: flux-system
+  targetNamespace: security
+  path: ./kubernetes/apps/security/authentik/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 20m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: authentik
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: cluster-secrets
+  patches:
+    # Certificate for the LDAP outpost of the OPNsense at Hetzner, unused here
+    - target:
+        kind: Certificate
+        name: authentik-ldap
+      patch: |-
+        $patch: delete
+        apiVersion: cert-manager.io/v1
+        kind: Certificate
+        metadata:
+          name: authentik-ldap
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: clamav
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: storage
+      namespace: flux-system
+  targetNamespace: nextcloud
+  path: ./kubernetes/apps/nextcloud/clamav/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 20m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: clamav
+  patches: []
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: elasticsearch
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: storage
+      namespace: flux-system
+  targetNamespace: nextcloud
+  path: ./kubernetes/apps/nextcloud/elasticsearch/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 20m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: elasticsearch
+  patches: []
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: collabora
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: external-secrets-stores
+      namespace: security
+    - name: envoy-gateway
+      namespace: flux-system
+  targetNamespace: nextcloud
+  path: ./kubernetes/apps/nextcloud/collabora/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 10m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: collabora
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: cluster-secrets
+  patches:
+    # One gateway to forward instead of two
+    - target:
+        kind: HTTPRoute
+      patch: |-
+        - op: add
+          path: /spec/parentRefs/-
+          value:
+            group: gateway.networking.k8s.io
+            kind: Gateway
+            name: envoy-internal
+            namespace: network
+            sectionName: https
+    # Reserves less CPU, so that everything fits on 4 vCPU
+    - target:
+        kind: HelmRelease
+        name: collabora
+      patch: |-
+        - op: replace
+          path: /spec/values/controllers/collabora/containers/app/resources/requests/cpu
+          value: 100m
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: whiteboard
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: external-secrets-stores
+      namespace: security
+    - name: envoy-gateway
+      namespace: flux-system
+  targetNamespace: nextcloud
+  path: ./kubernetes/apps/nextcloud/whiteboard/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 10m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: whiteboard
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: cluster-secrets
+  patches:
+    # One gateway to forward instead of two
+    - target:
+        kind: HTTPRoute
+      patch: |-
+        - op: add
+          path: /spec/parentRefs/-
+          value:
+            group: gateway.networking.k8s.io
+            kind: Gateway
+            name: envoy-internal
+            namespace: network
+            sectionName: https
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: nextcloud
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: restore-files
+      namespace: velero
+    - name: cloudnative-pg-databases
+      namespace: database
+    - name: dragonfly-cluster
+      namespace: database
+    - name: authentik
+      namespace: flux-system
+    - name: whiteboard
+      namespace: flux-system
+  targetNamespace: nextcloud
+  path: ./kubernetes/apps/nextcloud/nextcloud/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 40m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: nextcloud
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: cluster-secrets
+  patches:
+    # Local disk on a single node: ReadWriteOnce is enough, and the
+    # provisioner supports nothing else
+    - target:
+        kind: PersistentVolumeClaim
+      patch: |-
+        - op: replace
+          path: /spec/accessModes
+          value:
+            - ReadWriteOnce
+    # Reserves less CPU, so that everything fits on 4 vCPU
+    - target:
+        kind: HelmRelease
+        name: nextcloud
+      patch: |-
+        - op: replace
+          path: /spec/values/resources/requests/cpu
+          value: 100m
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gotenberg
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: coredns
+      namespace: flux-system
+  targetNamespace: paperless
+  path: ./kubernetes/apps/paperless/gotenberg/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 10m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: gotenberg
+  patches: []
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tika
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: coredns
+      namespace: flux-system
+  targetNamespace: paperless
+  path: ./kubernetes/apps/paperless/tika/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 10m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: tika
+  patches: []
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: paperless
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: restore-files
+      namespace: velero
+    - name: cloudnative-pg-databases
+      namespace: database
+    - name: dragonfly-cluster
+      namespace: database
+    - name: authentik
+      namespace: flux-system
+  targetNamespace: paperless
+  path: ./kubernetes/apps/paperless/paperless-ngx/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 20m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: paperless
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: cluster-secrets
+  patches:
+    - target:
+        kind: PersistentVolumeClaim
+        name: paperless-data-pvc
+      patch: |-
+        - op: replace
+          path: /spec/accessModes
+          value:
+            - ReadWriteOnce
+    # The scanner inbox is an NFS export on the Proxmox
+    - target:
+        kind: PersistentVolumeClaim
+        name: paperless-consume-pvc
+      patch: |-
+        $patch: delete
+        apiVersion: v1
+        kind: PersistentVolumeClaim
+        metadata:
+          name: paperless-consume-pvc
+    - target:
+        kind: PersistentVolume
+        name: paperless-consume-pv
+      patch: |-
+        $patch: delete
+        apiVersion: v1
+        kind: PersistentVolume
+        metadata:
+          name: paperless-consume-pv
+    - target:
+        kind: HelmRelease
+        name: paperless
+      patch: |-
+        - op: remove
+          path: /spec/values/persistence/consume/existingClaim
+        - op: add
+          path: /spec/values/persistence/consume/type
+          value: emptyDir
+        # Reserves less CPU, so that everything fits on 4 vCPU
+        - op: replace
+          path: /spec/values/controllers/main/containers/paperless-ngx/resources/requests/cpu
+          value: 100m
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: n8n
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: cloudnative-pg-databases
+      namespace: database
+    - name: external-secrets-stores
+      namespace: security
+  targetNamespace: n8n
+  path: ./kubernetes/apps/n8n/n8n/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 20m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: n8n
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: cluster-secrets
+  patches:
+    # The assistant's sandbox VM runs on the Proxmox
+    - target:
+        kind: HelmRelease
+        name: n8n
+      patch: |-
+        - op: replace
+          path: /spec/values/controllers/n8n/containers/app/env/N8N_INSTANCE_AI_SANDBOX_ENABLED
+          value: "false"

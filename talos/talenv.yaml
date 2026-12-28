@@ -1,0 +1,8 @@
+---
+# Versions the restore was built for. Keep them at what the live cluster runs,
+# not at what k8s-ops plans to roll out next.
+talosVersion: v1.14.9
+kubernetesVersion: v1.37.4
+schematic: 88d1f7a5c4f1d3aba7df787c448c1d3d008ed29cfb34af53fa0df4336a56040b
+# Address eos hands to the first VM in 172.31.60.0/24
+nodeIP: 172.31.60.2

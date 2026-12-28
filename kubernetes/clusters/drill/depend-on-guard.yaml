@@ -1,0 +1,6 @@
+---
+- op: add
+  path: /spec/dependsOn/-
+  value:
+    name: guard
+    namespace: flux-system

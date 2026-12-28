@@ -1,0 +1,45 @@
+---
+# Drill only, in place of the authentik policy from k8s-ops, which allows all
+# of the internet. Login needs Cloudflare Turnstile; notifications (Pushover),
+# mail and GeoIP downloads (a daily quota shared with the live cluster) stay
+# blocked.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: authentik-drill
+  namespace: security
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: authentik
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: network
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: security
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: database
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toEntities:
+        - kube-apiserver
+    - toFQDNs:
+        - matchName: challenges.cloudflare.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

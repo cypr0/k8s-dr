@@ -1,0 +1,46 @@
+---
+# All workflows are active in the backup and would start working on their own:
+# unpublish them before n8n starts. This runs on every pod start, so a workflow
+# published by hand for a test is off again after a restart.
+- op: add
+  path: /spec/patches/-
+  value:
+    target:
+      kind: HelmRelease
+      name: n8n
+    patch: |-
+      - op: add
+        path: /spec/values/controllers/n8n/initContainers
+        value:
+          unpublish:
+            image:
+              repository: docker.io/n8nio/n8n
+              tag: 0.0.0
+            command: ["n8n", "unpublish:workflow", "--all"]
+            env:
+              DB_TYPE: postgresdb
+              DB_POSTGRESDB_HOST: postgres-rw.database.svc.cluster.local
+              DB_POSTGRESDB_PORT: "5432"
+              DB_POSTGRESDB_DATABASE: n8n
+              DB_POSTGRESDB_USER: n8nusr
+              N8N_DIAGNOSTICS_ENABLED: "false"
+              N8N_RUNNERS_MODE: external
+            envFrom:
+              - secretRef:
+                  name: n8n-secret
+              - secretRef:
+                  name: n8n-runners-secret
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+      # Same version as the app, whatever k8s-ops runs
+      - op: copy
+        from: /spec/values/controllers/n8n/containers/app/image
+        path: /spec/values/controllers/n8n/initContainers/unpublish/image

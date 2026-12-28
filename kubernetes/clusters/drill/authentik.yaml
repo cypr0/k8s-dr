@@ -1,0 +1,13 @@
+---
+- op: add
+  path: /spec/patches/-
+  value:
+    target:
+      kind: CiliumNetworkPolicy
+      name: authentik
+    patch: |-
+      $patch: delete
+      apiVersion: cilium.io/v2
+      kind: CiliumNetworkPolicy
+      metadata:
+        name: authentik

@@ -1,0 +1,16 @@
+---
+# The manifests of the live cluster. Public repository, so no key is needed.
+# Using them directly keeps app versions equal to the ones that wrote the
+# backups; a copy here would age unnoticed.
+#
+# If main is broken, pin a commit that worked: replace `branch` by `commit`.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: k8s-ops
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: https://github.com/cypr0/k8s-ops.git
+  ref:
+    branch: main

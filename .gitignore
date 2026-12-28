@@ -1,0 +1,13 @@
+# Secrets and per-run state
+*.key
+*.decrypted~*.yaml
+kubeconfig
+talosconfig
+/.run/
+/.cache/
+# OpenTofu
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+.DS_Store

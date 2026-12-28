@@ -1,0 +1,15 @@
+---
+# Named like the class in k8s-ops, so its manifests work unchanged. The name is
+# the only thing it shares with NFS.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: zfs-nfs
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+    # `local`, not the default `hostPath`: Velero restores through the kubelet's
+    # volume directory, and hostPath volumes do not show up there.
+    defaultVolumeType: local
+provisioner: rancher.io/local-path
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain

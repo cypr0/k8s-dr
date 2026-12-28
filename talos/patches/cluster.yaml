@@ -1,0 +1,25 @@
+---
+cluster:
+  # One node does everything
+  allowSchedulingOnControlPlanes: true
+  coreDNS:
+    disabled: true
+---
+apiVersion: v1alpha1
+kind: KubeProxyConfig
+enabled: false
+---
+# Same as k8s-ops: Velero's node agent and the volume provisioner need hostPath
+apiVersion: v1alpha1
+kind: KubeAdmissionControlConfig
+name: PodSecurity
+configuration:
+  apiVersion: pod-security.admission.config.k8s.io/v1alpha1
+  kind: PodSecurityConfiguration
+  defaults:
+    enforce: privileged
+    enforce-version: latest
+    audit: restricted
+    audit-version: latest
+    warn: restricted
+    warn-version: latest

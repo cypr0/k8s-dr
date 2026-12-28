@@ -1,0 +1,15 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./rbac.yaml
+  - ./rbac-targets.yaml
+  - ./job.yaml
+configMapGenerator:
+  - name: dr-restore
+    namespace: velero
+    files:
+      - ./restore.sh
+      - ./verify.sh
+      - ./targets.json

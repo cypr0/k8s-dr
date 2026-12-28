@@ -1,0 +1,13 @@
+#!/bin/bash
+# First boot of the Debian VM: load Talos into memory and start it. The same
+# commands work by hand in the eos web console (docs/runbook.md).
+set -euo pipefail
+apt-get update -qq
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq kexec-tools curl
+cd /dev/shm
+for f in kernel-amd64 initramfs-amd64.xz cmdline-metal-amd64; do
+  curl -fsSL --retry 5 -O "${base}/$f"
+done
+kexec -l kernel-amd64 --initrd=initramfs-amd64.xz --command-line="$(cat cmdline-metal-amd64) console=ttyS0"
+sync
+kexec -e

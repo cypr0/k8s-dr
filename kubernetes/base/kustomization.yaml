@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+# Everything both modes share. Allowlist: only what is named in ks/ runs here.
+# A new app in k8s-ops never reaches this cluster by itself.
+#
+# The base is safe on its own: it reads the backups and writes nothing outside
+# this cluster. clusters/emergency adds the parts that do.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./namespaces.yaml
+  - ./source.yaml
+  - ./ks/platform.yaml
+  - ./ks/database.yaml
+  - ./ks/restore.yaml
+  - ./ks/apps.yaml
+patches:
+  - path: ./defaults.yaml
+    target:
+      group: kustomize.toolkit.fluxcd.io
+      kind: Kustomization

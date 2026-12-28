@@ -1,0 +1,17 @@
+[
+  {
+    "namespace": "nextcloud",
+    "app": "nextcloud",
+    "volumes": {
+      "nextcloud-main": { "claim": "nextcloud-pvc", "size": "25Gi" },
+      "nextcloud-data": { "claim": "nextcloud-data-pvc", "size": "200Gi" }
+    }
+  },
+  {
+    "namespace": "paperless",
+    "app": "paperless",
+    "volumes": {
+      "library": { "claim": "paperless-data-pvc", "size": "200Gi" }
+    }
+  }
+]

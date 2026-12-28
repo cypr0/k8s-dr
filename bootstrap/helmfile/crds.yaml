@@ -1,0 +1,18 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/helmfile
+# CRDs that must exist before Flux applies anything using them.
+helmDefaults:
+  args:
+    - --include-crds
+    - --no-hooks
+bases:
+  - default.yaml
+releases:
+  - name: envoy-gateway
+    namespace: network
+    inherit:
+      - template: default
+  - name: prometheus-operator-crds
+    namespace: monitoring
+    chart: oci://ghcr.io/prometheus-community/charts/prometheus-operator-crds
+    version: 29.0.0

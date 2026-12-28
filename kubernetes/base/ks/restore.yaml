@@ -1,0 +1,57 @@
+---
+# Files of Nextcloud and Paperless, restored from the Velero backup
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: velero
+  namespace: velero
+spec:
+  dependsOn:
+    - name: external-secrets-stores
+      namespace: security
+  targetNamespace: velero
+  path: ./kubernetes/apps/velero/app
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  timeout: 10m
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: velero
+  patches:
+    # Read-only: Velero then skips backups, expiry and repository maintenance
+    - target:
+        kind: HelmRelease
+        name: velero
+      patch: |-
+        - op: test
+          path: /spec/values/configuration/backupStorageLocation/0/name
+          value: default
+        - op: add
+          path: /spec/values/configuration/backupStorageLocation/0/accessMode
+          value: ReadOnly
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: restore-files
+  namespace: velero
+spec:
+  dependsOn:
+    - name: velero
+      namespace: velero
+    - name: storage
+      namespace: flux-system
+  path: ./kubernetes/restore
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  timeout: 6h
+  wait: true
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: restore-files
+  patches: []

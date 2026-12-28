@@ -1,0 +1,23 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+# Rehearsal next to the running live cluster: reads the backups, changes
+# nothing outside. No tunnel, no backups of its own, no scheduled workflows.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - ./guard.yaml
+patches:
+  # No app starts before its network lock is in place
+  - path: ./depend-on-guard.yaml
+    target:
+      kind: Kustomization
+      name: ^(authentik|nextcloud|collabora|whiteboard|elasticsearch|paperless|gotenberg|tika|n8n)$
+  - path: ./authentik.yaml
+    target:
+      kind: Kustomization
+      name: authentik
+  - path: ./n8n.yaml
+    target:
+      kind: Kustomization
+      name: n8n

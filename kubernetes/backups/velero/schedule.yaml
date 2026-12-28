@@ -1,0 +1,20 @@
+---
+# Emergency only.
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: dr-daily
+  namespace: velero
+spec:
+  schedule: "0 2 * * *"
+  useOwnerReferencesInBackup: false
+  template:
+    storageLocation: dr
+    includedNamespaces:
+      - nextcloud
+      - paperless
+    includedResources:
+      - pods
+      - persistentvolumeclaims
+      - persistentvolumes
+    ttl: 336h0m0s

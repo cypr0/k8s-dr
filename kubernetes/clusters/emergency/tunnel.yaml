@@ -1,0 +1,42 @@
+---
+# The DNS records already point at this tunnel, so no record changes: the
+# connector here simply takes the place of the one that is gone.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cloudflare-tunnel
+  namespace: flux-system
+spec:
+  # Public only once the restore is complete
+  dependsOn:
+    - name: nextcloud
+      namespace: flux-system
+    - name: authentik
+      namespace: flux-system
+  decryption:
+    provider: sops
+  interval: 1h
+  retryInterval: 1m
+  path: ./kubernetes/apps/network/cloudflare-tunnel/app
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: cluster-secrets
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: k8s-ops
+    namespace: flux-system
+  targetNamespace: network
+  timeout: 10m
+  wait: false
+  patches:
+    # Belongs to external-dns, which does not run here
+    - target:
+        kind: DNSEndpoint
+      patch: |-
+        $patch: delete
+        apiVersion: externaldns.k8s.io/v1alpha1
+        kind: DNSEndpoint
+        metadata:
+          name: _

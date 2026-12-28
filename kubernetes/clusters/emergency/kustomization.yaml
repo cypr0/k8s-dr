@@ -1,0 +1,18 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+# The live cluster is gone and this one takes over: the public hostnames move
+# here through the Cloudflare tunnel, and it writes backups of its own.
+#
+# Never run this while the live cluster is up. Both would answer the same
+# hostnames, and both n8n instances would run every workflow.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - ./tunnel.yaml
+  - ./backups.yaml
+patches:
+  - path: ./postgres.yaml
+    target:
+      kind: Kustomization
+      name: cloudnative-pg-cluster

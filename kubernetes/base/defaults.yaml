@@ -1,0 +1,44 @@
+---
+# Applied to every Flux Kustomization. The HelmRelease part is the same as in
+# k8s-ops/kubernetes/flux/cluster/ks.yaml; without it a failed install stays
+# failed.
+- op: add
+  path: /spec/interval
+  value: 1h
+- op: add
+  path: /spec/retryInterval
+  value: 1m
+- op: add
+  path: /spec/prune
+  value: true
+- op: add
+  path: /spec/decryption
+  value:
+    provider: sops
+- op: add
+  path: /spec/patches/-
+  value:
+    target:
+      group: helm.toolkit.fluxcd.io
+      kind: HelmRelease
+    patch: |-
+      apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: _
+      spec:
+        install:
+          crds: CreateReplace
+          strategy:
+            name: RetryOnFailure
+        rollback:
+          cleanupOnFail: true
+          recreate: true
+        upgrade:
+          cleanupOnFail: true
+          crds: CreateReplace
+          strategy:
+            name: RemediateOnFailure
+          remediation:
+            remediateLastFailure: true
+            retries: 2
