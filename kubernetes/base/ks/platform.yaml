@@ -62,27 +62,10 @@ spec:
           path: /spec/values/servers/0/plugins/3
           value:
             name: rewrite
-            parameters: stop name exact id.${SECRET_DOMAIN} envoy-internal.network.svc.cluster.local
-        - op: add
-          path: /spec/values/servers/0/plugins/4
-          value:
-            name: rewrite
-            parameters: stop name exact cloud.${SECRET_DOMAIN} envoy-internal.network.svc.cluster.local
-        - op: add
-          path: /spec/values/servers/0/plugins/5
-          value:
-            name: rewrite
-            parameters: stop name exact collabora.${SECRET_DOMAIN} envoy-internal.network.svc.cluster.local
-        - op: add
-          path: /spec/values/servers/0/plugins/6
-          value:
-            name: rewrite
-            parameters: stop name exact paperless.${SECRET_DOMAIN} envoy-internal.network.svc.cluster.local
-        - op: add
-          path: /spec/values/servers/0/plugins/7
-          value:
-            name: rewrite
-            parameters: stop name exact n8n.${SECRET_DOMAIN} envoy-internal.network.svc.cluster.local
+            # Prefix match on purpose: pods ask for the name with their search
+            # domain appended first (ndots), and autopath then looks up the
+            # plain name behind this rule's back, on the internet.
+            parameters: stop name regex ^(id|cloud|collabora|paperless|n8n)\.${SECRET_DOMAIN}\. envoy-internal.network.svc.cluster.local answer auto
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization

@@ -12,6 +12,9 @@ bases:
 releases:
   - name: cilium
     namespace: kube-system
+    # hubble-relay turns ready only with DNS, and CoreDNS comes after Cilium
+    wait: false
+    waitForJobs: false
     inherit:
       - template: default
   - name: coredns

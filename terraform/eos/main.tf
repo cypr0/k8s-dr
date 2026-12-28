@@ -41,12 +41,12 @@ resource "eoscloud_vm" "node" {
   image_id   = local.image_id
   network_id = eoscloud_network.dr.id
   name       = "k8s-dr-0"
-  disk_size  = var.disk_gb * 1024
+  disk_size  = var.disk_gb * 1000
 
   # eos has no Talos image and takes no uploads, so Debian loads the Talos
   # kernel and jumps into it. Talos then sits in maintenance mode until
   # `just talos-install` writes it to the disk.
-  user_data = templatefile("${path.module}/user-data.sh.tftpl", {
+  user_data = templatefile("${path.module}/../shared/user-data.yaml.tftpl", {
     base = "https://factory.talos.dev/image/${var.talos_schematic}/${var.talos_version}"
   })
 }

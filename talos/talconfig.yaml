@@ -1,4 +1,5 @@
 ---
+# nodeIP, publicIP and installDisk come from OpenTofu (scripts/talos.sh)
 clusterName: k8s-dr
 talosVersion: "${talosVersion}"
 kubernetesVersion: "${kubernetesVersion}"
@@ -18,7 +19,7 @@ nodes:
   - hostname: k8s-dr-0
     ipAddress: "${nodeIP}"
     controlPlane: true
-    installDisk: /dev/sda
+    installDisk: ${installDisk}
     talosImageURL: factory.talos.dev/metal-installer/${schematic}
     machineSpec:
       secureboot: false

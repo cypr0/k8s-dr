@@ -189,6 +189,10 @@ spec:
       namespace: flux-system
     - name: whiteboard
       namespace: flux-system
+    # Nextcloud reads Collabora's description once, in its post-install job,
+    # and that job carries on if it fails: documents then hang while loading
+    - name: collabora
+      namespace: flux-system
   targetNamespace: nextcloud
   path: ./kubernetes/apps/nextcloud/nextcloud/app
   sourceRef:

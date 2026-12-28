@@ -8,34 +8,27 @@ variable "admin_cidrs" {
   }
 }
 
-variable "block" {
-  description = "Identifier or name of the eos block."
+variable "location" {
+  description = "hel1 (Helsinki): away from the German sites, and cheaper for this size. Otherwise nbg1 or fsn1."
   type        = string
-  default     = "at-vie1-db"
+  default     = "hel1"
 }
 
-variable "product" {
-  description = "VM size. M4-16 (4 vCPU, 16 GB) is enough; S8-16 is faster at OCR."
+variable "server_type" {
+  description = "8 vCPU, 16 GB, x86. The cheaper cx43 also works but is often sold out. Not cax (Arm)."
   type        = string
-  default     = "M4-16"
+  default     = "cpx42"
+
+  validation {
+    condition     = !startswith(var.server_type, "cax")
+    error_message = "The Talos image and the backups' apps are amd64; cax servers are Arm."
+  }
 }
 
 variable "image" {
   description = "Image that boots Talos through kexec. Talos then overwrites the disk."
   type        = string
-  default     = "Debian 13"
-}
-
-variable "disk_gb" {
-  description = "Root disk in GB. eos cannot grow it later; 100 is the maximum."
-  type        = number
-  default     = 100
-}
-
-variable "network_cidr" {
-  description = "Private network. The VM must get node_ip from talos/talenv.yaml."
-  type        = string
-  default     = "172.31.60.0/24"
+  default     = "debian-13"
 }
 
 variable "talos_version" {

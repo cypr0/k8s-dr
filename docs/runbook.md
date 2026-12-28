@@ -2,10 +2,10 @@
 
 ## Keep these outside the Proxmox host
 
-Without them no restore is possible, so check once that all three work from another computer:
+Without them no restore is possible, so check once that they all work from another computer:
 
 - the **age key** of k8s-ops (`age.key`); it decrypts the secrets, among them the access to 1Password
-- the **eos login**, and 1Password with the item `eos-k8s-dr`
+- **1Password** with the items `eos-k8s-dr` and `hcloud-k8s-dr`, and the logins of both providers
 - access to **GitHub** (this repository and k8s-ops)
 
 The backups are at Intercolo. Their credentials come from 1Password during the restore.
@@ -16,15 +16,20 @@ The backups are at Intercolo. Their credentials come from 1Password during the r
 mise trust && mise install
 ```
 
-Put the age key at `./age.key` (ignored by git) or point `SOPS_AGE_KEY_FILE` to it. The eos
-credential comes from the 1Password item `eos-k8s-dr` through the `op` CLI (`terraform/eos.env`); it
-may only manage VMs and networks and expires on 2027-12-28. Without 1Password, export
-`EOS_CLIENT_ID` and `EOS_CLIENT_SECRET`. Then name your own public
-address, the only one allowed to reach the cluster's APIs, in `terraform/terraform.tfvars`:
+Put the age key at `./age.key` (ignored by git) or point `SOPS_AGE_KEY_FILE` to it. Then name your
+own public address, the only one allowed to reach the cluster's APIs, in `terraform/admin.tfvars`:
 
 ```hcl
 admin_cidrs = ["203.0.113.7/32"]
 ```
+
+The provider credentials come from 1Password through the `op` CLI. Without 1Password, export the
+variables instead.
+
+| Provider | 1Password item (vault `Private`) | Variables | Notes |
+|---|---|---|---|
+| `eos` | `eos-k8s-dr` | `EOS_CLIENT_ID`, `EOS_CLIENT_SECRET` | may only manage VMs and networks, expires 2027-12-28 |
+| `hetzner` | `hcloud-k8s-dr`, field `credential` | `HCLOUD_TOKEN` | read and write token of a Hetzner Cloud project used for nothing else |
 
 ## Restore
 
@@ -36,15 +41,14 @@ just source
 just check
 ```
 
+`<provider>` is `eos` or `hetzner`:
+
 ```bash
-just infra-up
+just infra-up <provider>
 ```
 
-Note `public_ip` from the output. `node_ip` must equal `nodeIP` in `talos/talenv.yaml`; if it does
-not, correct it there (local change is enough).
-
 ```bash
-just talos <public_ip>
+just talos
 ```
 
 ```bash
@@ -74,10 +78,11 @@ which window you are in.
 ## After a drill
 
 ```bash
-just infra-down
+just infra-down <provider>
 ```
 
-This also deletes the disk. Remove `.run/` for a clean next run.
+This also deletes the disk. Remove `.run/` for a clean next run. A server
+that is only switched off still costs money.
 
 ## Emergency: what else to do
 
@@ -104,7 +109,9 @@ This also deletes the disk. Remove `.run/` for a clean next run.
 
 | Symptom | Look at |
 |---|---|
-| VM never reaches Talos | eos web console; run the lines of `terraform/user-data.sh.tftpl` by hand as root |
+| eos: "VM creation is currently unavailable" | eos is out of capacity: `just infra-down eos`, `just infra-up hetzner` |
+| Hetzner: server type unavailable | set `server_type` (16 GB, not `cax`) or `location` in `terraform/hetzner/terraform.tfvars` |
+| VM never reaches Talos | web console of the provider; run `/root/talos.sh` as root |
 | `cloudnative-pg-cluster` stays unready | `kubectl -n database logs -l cnpg.io/cluster=postgres --all-containers --tail=50` |
 | `restore-files` failed | `kubectl -n velero logs job/dr-restore`, fix the cause, `just restore-again` |
 | a Flux Kustomization fails to build | k8s-ops changed; run `just source`, `just check` |

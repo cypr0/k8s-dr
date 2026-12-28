@@ -39,6 +39,9 @@ spec:
         - kube-apiserver
     - toFQDNs:
         - matchName: challenges.cloudflare.com
+        # CoreDNS (autopath) answers the first search-path query, and Cilium
+        # files the address under the name that was asked for
+        - matchName: challenges.cloudflare.com.security.svc.cluster.local
       toPorts:
         - ports:
             - port: "443"

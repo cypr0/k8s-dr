@@ -5,3 +5,7 @@ output "public_ip" {
 output "node_ip" {
   value = eoscloud_vm.node.ipv4
 }
+
+output "install_disk" {
+  value = "/dev/sda"
+}

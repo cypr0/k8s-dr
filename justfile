@@ -4,8 +4,6 @@ set script-interpreter := ['bash', '-euo', 'pipefail']
 
 run := justfile_dir() / '.run'
 source := justfile_dir() / '.cache/k8s-ops'
-node_ip := `yq .nodeIP talos/talenv.yaml`
-tofu := if env('EOS_CLIENT_SECRET', '') == '' { 'op run --env-file=eos.env -- tofu' } else { 'tofu' }
 repo_url := env('DR_REPO_URL', 'https://github.com/cypr0/k8s-dr.git')
 
 # The age key that decrypts the secrets in k8s-ops
@@ -25,40 +23,26 @@ source ref='main':
 check:
     ./scripts/check.sh
 
-[doc('Show what `infra-up` would create')]
-infra-plan:
-    cd terraform && tofu init && {{ tofu }} plan
+[doc('Show what `infra-up` would create; provider is "eos" or "hetzner"')]
+infra-plan provider:
+    ./scripts/tofu.sh "{{ provider }}" init
+    ./scripts/tofu.sh "{{ provider }}" plan -var-file=../admin.tfvars
 
-[doc('Create network, firewall and VM on eos')]
-infra-up:
-    cd terraform && tofu init && {{ tofu }} apply
+[doc('Create network, firewall and VM')]
+infra-up provider:
+    mkdir -p "{{ run }}"
+    ./scripts/tofu.sh "{{ provider }}" init
+    ./scripts/tofu.sh "{{ provider }}" apply -var-file=../admin.tfvars
+    echo "{{ provider }}" > "{{ run }}/provider"
 
-[confirm('Delete the VM, its disk and the network on eos? Data created there is lost. [y/N]')]
+[confirm('Delete the VM, its disk and the network? Data created there is lost. [y/N]')]
 [doc('Delete everything `infra-up` created')]
-infra-down:
-    cd terraform && {{ tofu }} destroy
+infra-down provider:
+    ./scripts/tofu.sh "{{ provider }}" destroy -var-file=../admin.tfvars
 
-[doc('Install Talos on the VM and start Kubernetes')]
-[script]
-talos public_ip:
-    umask 077
-    mkdir -p "{{ run }}/talos"
-    cd talos
-    [ -f "{{ run }}/talsecret.yaml" ] || talhelper gensecret > "{{ run }}/talsecret.yaml"
-    publicIP="{{ public_ip }}" talhelper genconfig --secret-file "{{ run }}/talsecret.yaml" --out-dir "{{ run }}/talos" --no-gitignore
-    cp "{{ run }}/talos/talosconfig" "{{ run }}/talosconfig"
-    talosctl config endpoint "{{ public_ip }}"
-    talosctl config node "{{ node_ip }}"
-    gum log -s -l info "Waiting for Talos in maintenance mode"
-    until talosctl -n "{{ public_ip }}" -e "{{ public_ip }}" get disks --insecure &>/dev/null; do sleep 5; done
-    talosctl -n "{{ public_ip }}" -e "{{ public_ip }}" apply-config --insecure \
-        --file "{{ run }}/talos/k8s-dr-k8s-dr-0.yaml"
-    gum log -s -l info "Installing, then starting etcd"
-    until talosctl bootstrap &>/dev/null; do sleep 5; done
-    until talosctl kubeconfig "{{ run }}/kubeconfig" --force &>/dev/null; do sleep 5; done
-    kubectl config set-cluster k8s-dr --server "https://{{ public_ip }}:6443" >/dev/null
-    until kubectl get nodes &>/dev/null; do sleep 5; done
-    kubectl get nodes
+[doc('Install Talos on the VM of the last `infra-up` and start Kubernetes')]
+talos:
+    ./scripts/talos.sh
 
 [doc('Start the restore: mode is "drill" or "emergency"')]
 [script]

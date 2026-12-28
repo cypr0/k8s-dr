@@ -145,6 +145,12 @@ for mode in drill emergency; do
         'any(.[]; .kind == "DNSEndpoint" or ((.metadata.name // "") | test("external-dns|cloudflare-dns"))) | not'
     assert "${a}" "no live address is left in the DNS server" \
         '[.[] | select(.kind == "ConfigMap" and .metadata.name == "coredns") | .data.Corefile] | length == 1 and all(test("10\\.43\\.38\\.197") | not)'
+    assert "${a}" "the app names lead to this cluster, search domains included" \
+        '[.[] | select(.kind == "ConfigMap" and .metadata.name == "coredns") | .data.Corefile]
+          | length == 1 and all(contains("rewrite stop name regex ^(id|cloud|collabora|paperless|n8n)\\.example.com\\. envoy-internal.network.svc.cluster.local answer auto"))'
+    assert "${a}" "the Dragonfly operator reaches the admin port" \
+        'any(.[]; .kind == "CiliumNetworkPolicy" and .metadata.name == "dragonfly"
+          and any(.spec.ingress[]; any(.fromEndpoints[]?; .matchLabels["app.kubernetes.io/name"] == "dragonfly-operator") and .toPorts[0].ports[0].port == "9999"))'
     assert "${a}" "no NFS volume of the Proxmox is mounted" \
         'any(.[]; .kind != "CustomResourceDefinition" and (.kind == "PersistentVolume" or any(.. | objects; has("nfs")))) | not'
     assert "${a}" "all volumes fit the local storage class" \
@@ -206,18 +212,36 @@ for f in crds.yaml apps.yaml.gotmpl; do
 done
 echo "== scripts and infrastructure"
 if shellcheck -s bash scripts/*.sh kubernetes/restore/restore.sh; then ok "shellcheck"; else bad "shellcheck"; fi
-if (cd terraform && tofu fmt -check -recursive >/dev/null && tofu init -backend=false -input=false >/dev/null && tofu validate -no-color); then
-    ok "OpenTofu"
+if tofu fmt -check -recursive terraform >/dev/null; then ok "OpenTofu format"; else bad "OpenTofu format"; fi
+for dir in terraform/*/; do
+    p="$(basename "${dir}")"
+    [ -f "${dir}/op.env" ] || continue
+    if (cd "${dir}" && tofu init -backend=false -input=false && tofu validate -no-color) >"${out}/tofu" 2>&1; then
+        ok "${p}: OpenTofu"
+    else
+        bad "${p}: OpenTofu: $(tail -5 "${out}/tofu")"
+    fi
+done
+# Both providers reject or ignore anything that is not cloud-config
+# shellcheck disable=SC2016
+if [ "$(sed 's/\${base}/x/g' terraform/shared/user-data.yaml.tftpl | tee "${out}/user-data" | head -1)" = "#cloud-config" ] &&
+    [ "$(yq '.runcmd[0][0]' "${out}/user-data")" = "$(yq '.write_files[0].path' "${out}/user-data")" ] &&
+    yq '.write_files[0].content' "${out}/user-data" | bash -n; then
+    ok "first boot script"
 else
-    bad "OpenTofu"
+    bad "first boot script"
 fi
-if talhelper gensecret >"${out}/secret.yaml" 2>/dev/null &&
-    (cd talos && publicIP=203.0.113.1 talhelper genconfig --secret-file "${out}/secret.yaml" --out-dir "${out}/talos" --no-gitignore) >"${out}/talhelper" 2>&1 &&
-    talosctl validate --mode metal --config "${out}/talos/k8s-dr-k8s-dr-0.yaml" >>"${out}/talhelper" 2>&1; then
-    ok "Talos configuration"
-else
-    bad "Talos configuration: $(tail -5 "${out}/talhelper")"
-fi
+# eos: address behind a port forward. Hetzner: public address on the node.
+talhelper gensecret >"${out}/secret.yaml" 2>/dev/null
+for ips in "172.31.60.2 203.0.113.1" "203.0.113.1 203.0.113.1"; do
+    if (cd talos && nodeIP="${ips% *}" publicIP="${ips#* }" installDisk=/dev/sda talhelper genconfig \
+        --secret-file "${out}/secret.yaml" --out-dir "${out}/talos" --no-gitignore) >"${out}/talhelper" 2>&1 &&
+        talosctl validate --mode metal --config "${out}/talos/k8s-dr-k8s-dr-0.yaml" >>"${out}/talhelper" 2>&1; then
+        ok "Talos configuration for node ${ips% *}"
+    else
+        bad "Talos configuration for node ${ips% *}: $(tail -5 "${out}/talhelper")"
+    fi
+done
 
 if [ "${failed}" != 0 ]; then
     echo "Checks FAILED"

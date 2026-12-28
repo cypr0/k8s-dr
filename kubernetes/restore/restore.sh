@@ -100,7 +100,7 @@ create_claims() {
 }
 
 verify() {
-    local ns="$1" found="$2" restore="$3" pod deadline msg="" vol want line got
+    local ns="$1" found="$2" restore="$3" pod deadline msg="" vol want line got bytes links
     pod="$(jq -r .pod <<<"${found}")"
     # Velero reports success per volume; a missing one would go unnoticed
     want="$(jq '.volumes | length' <<<"${found}")"
@@ -119,7 +119,12 @@ verify() {
         want="$(jq -r --arg v "${vol}" '.volumes[] | select(.volume == $v) | .bytes' <<<"${found}")"
         line="$(grep "^RT-VOLUME name=${vol} " <<<"${msg}")" || die "${ns}/${vol}: not checked"
         log "  ${line} (backup: ${want} bytes)"
-        [[ "${line} " == *" bytes=${want} read_errors=0 walk_errors=0 "* ]] || die "${ns}/${vol}: does not match the backup"
+        bytes="$(sed -n 's/.* bytes=\([0-9]*\).*/\1/p' <<<"${line}")"
+        links="$(sed -n 's/.* link_bytes=\([0-9]*\).*/\1/p' <<<"${line}")"
+        if [[ "${line}" != *" read_errors=0 walk_errors=0" ]] ||
+            [[ "${bytes}" != "${want}" && "$((bytes + links))" != "${want}" ]]; then
+            die "${ns}/${vol}: does not match the backup"
+        fi
     done
 }
 
@@ -144,8 +149,12 @@ restore_app() {
     log "${ns}: looking for a backup"
     deadline=$(($(now) + WAIT_BACKUPS))
     until [ -n "${found}" ]; do
-        found="$(find_backup "${target}")"
-        [ -n "${found}" ] && break
+        # Velero reads the backups one by one. Until it has
+        # read them all, the newest one here may not be the newest there is.
+        if [ -n "$(kv get backupstoragelocation default -o jsonpath='{.status.lastSyncedTime}')" ]; then
+            found="$(find_backup "${target}")"
+            [ -n "${found}" ] && break
+        fi
         [ "$(now)" -lt "${deadline}" ] || die "${ns}: no completed backup holds all volumes"
         sleep 20
     done

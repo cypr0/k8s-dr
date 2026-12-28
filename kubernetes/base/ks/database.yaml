@@ -221,3 +221,21 @@ spec:
         - op: replace
           path: /spec/replicas
           value: 1
+    # The operator picks the master through the admin port. In the live cluster
+    # a NetworkPolicy left over from an older operator allows that; the current
+    # operator no longer creates it, and it is not in Git.
+    - target:
+        kind: CiliumNetworkPolicy
+        name: dragonfly
+      patch: |-
+        - op: add
+          path: /spec/ingress/-
+          value:
+            fromEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: database
+                  app.kubernetes.io/name: dragonfly-operator
+            toPorts:
+              - ports:
+                  - port: "9999"
+                    protocol: TCP
