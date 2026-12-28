@@ -5,7 +5,7 @@
 Without them no restore is possible, so check once that all three work from another computer:
 
 - the **age key** of k8s-ops (`age.key`); it decrypts the secrets, among them the access to 1Password
-- the **eos login**
+- the **eos login**, and 1Password with the item `eos-k8s-dr`
 - access to **GitHub** (this repository and k8s-ops)
 
 The backups are at Intercolo. Their credentials come from 1Password during the restore.
@@ -16,8 +16,10 @@ The backups are at Intercolo. Their credentials come from 1Password during the r
 mise trust && mise install
 ```
 
-Put the age key at `./age.key` (ignored by git) or point `SOPS_AGE_KEY_FILE` to it. Sign in to eos
-with `eosctl login` or set `EOS_CLIENT_ID` and `EOS_CLIENT_SECRET`. Then name your own public
+Put the age key at `./age.key` (ignored by git) or point `SOPS_AGE_KEY_FILE` to it. The eos
+credential comes from the 1Password item `eos-k8s-dr` through the `op` CLI (`terraform/eos.env`); it
+may only manage VMs and networks and expires on 2027-12-28. Without 1Password, export
+`EOS_CLIENT_ID` and `EOS_CLIENT_SECRET`. Then name your own public
 address, the only one allowed to reach the cluster's APIs, in `terraform/terraform.tfvars`:
 
 ```hcl

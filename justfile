@@ -5,6 +5,7 @@ set script-interpreter := ['bash', '-euo', 'pipefail']
 run := justfile_dir() / '.run'
 source := justfile_dir() / '.cache/k8s-ops'
 node_ip := `yq .nodeIP talos/talenv.yaml`
+tofu := if env('EOS_CLIENT_SECRET', '') == '' { 'op run --env-file=eos.env -- tofu' } else { 'tofu' }
 repo_url := env('DR_REPO_URL', 'https://github.com/cypr0/k8s-dr.git')
 
 # The age key that decrypts the secrets in k8s-ops
@@ -24,14 +25,18 @@ source ref='main':
 check:
     ./scripts/check.sh
 
+[doc('Show what `infra-up` would create')]
+infra-plan:
+    cd terraform && tofu init && {{ tofu }} plan
+
 [doc('Create network, firewall and VM on eos')]
 infra-up:
-    cd terraform && tofu init && tofu apply
+    cd terraform && tofu init && {{ tofu }} apply
 
 [confirm('Delete the VM, its disk and the network on eos? Data created there is lost. [y/N]')]
 [doc('Delete everything `infra-up` created')]
 infra-down:
-    cd terraform && tofu destroy
+    cd terraform && {{ tofu }} destroy
 
 [doc('Install Talos on the VM and start Kubernetes')]
 [script]
