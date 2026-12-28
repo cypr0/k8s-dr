@@ -34,8 +34,8 @@ installDisk="$(output install_disk)"
 export publicIP nodeIP installDisk TALOSCONFIG="${run}/talosconfig" KUBECONFIG="${run}/kubeconfig"
 
 mkdir -p "${run}/talos"
-[ -f "${run}/talsecret.yaml" ] || talhelper gensecret >"${run}/talsecret.yaml"
-(cd talos && talhelper genconfig --secret-file "${run}/talsecret.yaml" --out-dir "${run}/talos" --no-gitignore)
+[ -f "${run}/talsecret.yaml" ] || talosctl gen secrets --output-file "${run}/talsecret.yaml"
+scripts/talos-config.sh "${run}/talsecret.yaml" "${run}/talos"
 cp "${run}/talos/talosconfig" "${TALOSCONFIG}"
 talosctl config endpoint "${publicIP}"
 talosctl config node "${nodeIP}"
@@ -43,7 +43,7 @@ talosctl config node "${nodeIP}"
 log "Waiting for Talos in maintenance mode" provider "${provider}" address "${publicIP}"
 until_ok 900 "Talos does not answer, see docs/runbook.md" \
     talosctl -n "${publicIP}" -e "${publicIP}" get disks --insecure
-talosctl -n "${publicIP}" -e "${publicIP}" apply-config --insecure --file "${run}/talos/k8s-dr-k8s-dr-0.yaml"
+talosctl -n "${publicIP}" -e "${publicIP}" apply-config --insecure --file "${run}/talos/controlplane.yaml"
 log "Installing, then starting etcd"
 until_ok 900 "etcd bootstrap" talosctl bootstrap
 until_ok 300 "kubeconfig" talosctl kubeconfig "${KUBECONFIG}" --force

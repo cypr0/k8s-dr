@@ -20,7 +20,7 @@
     {
       customType: "regex",
       description: "Talos version, kept in three places",
-      managerFilePatterns: ["/^talos/talenv\\.yaml$/", "/^terraform/[^/]+/variables\\.tf$/"],
+      managerFilePatterns: ["/^talos/versions\\.yaml$/", "/^terraform/[^/]+/variables\\.tf$/"],
       matchStrings: [
         "talosVersion: (?<currentValue>v\\S+)",
         "variable \"talos_version\" \\{[^}]*?default\\s*=\\s*\"(?<currentValue>v[^\"]+)\"",
@@ -31,7 +31,7 @@
     {
       customType: "regex",
       description: "Kubernetes version of the node",
-      managerFilePatterns: ["/^talos/talenv\\.yaml$/"],
+      managerFilePatterns: ["/^talos/versions\\.yaml$/"],
       matchStrings: ["kubernetesVersion: (?<currentValue>v\\S+)"],
       depNameTemplate: "kubernetes/kubernetes",
       datasourceTemplate: "github-releases",

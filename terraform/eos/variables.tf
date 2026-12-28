@@ -40,7 +40,7 @@ variable "network_cidr" {
 
 variable "talos_version" {
   type    = string
-  default = "v1.14.9"
+  default = "v1.15.0"
 }
 
 variable "talos_schematic" {

@@ -232,14 +232,14 @@ else
     bad "first boot script"
 fi
 # eos: address behind a port forward. Hetzner: public address on the node.
-talhelper gensecret >"${out}/secret.yaml" 2>/dev/null
+talosctl gen secrets --output-file "${out}/secret.yaml" 2>/dev/null
 for ips in "172.31.60.2 203.0.113.1" "203.0.113.1 203.0.113.1"; do
-    if (cd talos && nodeIP="${ips% *}" publicIP="${ips#* }" installDisk=/dev/sda talhelper genconfig \
-        --secret-file "${out}/secret.yaml" --out-dir "${out}/talos" --no-gitignore) >"${out}/talhelper" 2>&1 &&
-        talosctl validate --mode metal --config "${out}/talos/k8s-dr-k8s-dr-0.yaml" >>"${out}/talhelper" 2>&1; then
+    if nodeIP="${ips% *}" publicIP="${ips#* }" installDisk=/dev/sda scripts/talos-config.sh \
+        "${out}/secret.yaml" "${out}/talos" >"${out}/talosctl" 2>&1 &&
+        talosctl validate --mode metal --strict --config "${out}/talos/controlplane.yaml" >>"${out}/talosctl" 2>&1; then
         ok "Talos configuration for node ${ips% *}"
     else
-        bad "Talos configuration for node ${ips% *}: $(tail -5 "${out}/talhelper")"
+        bad "Talos configuration for node ${ips% *}: $(tail -5 "${out}/talosctl")"
     fi
 done
 

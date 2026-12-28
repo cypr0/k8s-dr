@@ -1,5 +1,23 @@
 # Drills
 
+## 2026-12-28, third run, Hetzner Cloud (CPX42, Helsinki), Talos 1.15.0
+
+First run on Talos 1.15.0, with the configuration written by `talosctl` instead of talhelper. No intervention.
+
+| Step | Finished after |
+|---|---|
+| VM created | 0:41 |
+| Kubernetes answers | 3:24 |
+| Flux runs | 5:33 |
+| Postgres recovered, all databases | 14:20 |
+| Authentik and n8n | 16:20 |
+| Files restored | 16:45 |
+| Nextcloud | 18:02 |
+| Paperless, everything ready | 18:36 |
+
+Same result as the second run: valid certificates, files identical to the backup, row counts equal to the
+live ones, drill lock intact.
+
 ## 2026-12-28, second run, Hetzner Cloud (CPX42, Helsinki)
 
 The three commands from the runbook, on a new VM, without any intervention.

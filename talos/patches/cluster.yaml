@@ -1,9 +1,18 @@
 ---
-cluster:
-  # One node does everything
-  allowSchedulingOnControlPlanes: true
-  coreDNS:
-    disabled: true
+# One node does everything
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+taints:
+  $patch: delete
+---
+# Cilium and CoreDNS are installed by the bootstrap
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+$patch: delete
+---
+apiVersion: v1alpha1
+kind: KubeCoreDNSConfig
+enabled: false
 ---
 apiVersion: v1alpha1
 kind: KubeProxyConfig
@@ -23,3 +32,11 @@ configuration:
     audit-version: latest
     warn: restricted
     warn-version: latest
+---
+# Same ranges as k8s-ops: its manifests name them (trusted proxies, policies)
+apiVersion: v1alpha1
+kind: KubeNetworkConfig
+podSubnets:
+  - 10.42.0.0/16
+serviceSubnets:
+  - 10.43.0.0/16
