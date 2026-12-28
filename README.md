@@ -9,8 +9,8 @@ What comes back: **Nextcloud** (with Collabora, Whiteboard, full-text search, Cl
 **Paperless-ngx**, **n8n**, **Authentik** and the **Postgres** cluster behind them. Everything else
 in k8s-ops, mail included, does not.
 
-> **Status:** first drill on 2026-12-28 on Hetzner Cloud. Everything came back, after fixes that are
-> now in this repository; see [docs/drills.md](docs/drills.md). An unattended run is still open.
+> **Status:** an unattended drill on Hetzner Cloud restored everything in 19 minutes on 2026-12-28; see
+> [docs/drills.md](docs/drills.md). `emergency` mode and eos are still untested.
 
 ## Two modes
 

@@ -1,5 +1,27 @@
 # Drills
 
+## 2026-12-28, second run, Hetzner Cloud (CPX42, Helsinki)
+
+The three commands from the runbook, on a new VM, without any intervention.
+
+| Step | Finished after |
+|---|---|
+| VM created | 0:23 |
+| Kubernetes answers | 2:43 |
+| Flux runs | 5:14 |
+| Postgres recovered, all databases | 14:27 |
+| Authentik and n8n | 16:17 |
+| Files restored | 17:00 |
+| Nextcloud | 18:08 |
+| Paperless, everything ready | 18:42 |
+
+None of the problems of the first run came back. All apps answered with valid certificates, all files matched
+that day's backup to the byte, and the row counts of the four databases equalled the live ones. The drill
+lock held: n8n workflows off, no internet, Velero read-only, no tunnel. Three Paperless documents added
+after the nightly backup had no file, as expected.
+
+eos was tried at the same time and refused to create VMs in both zones.
+
 ## 2026-12-28, Hetzner Cloud (CPX42, Helsinki)
 
 eos was the first choice, but created no VMs that day.
@@ -36,10 +58,13 @@ backup (02:00 UTC). Whatever was added in between has a database entry but no fi
 
 **Confirmed**
 
-- By hand in the browser: signing in to Nextcloud, opening a spreadsheet in Collabora.
+- By hand in the browser: signing in to Nextcloud, opening a spreadsheet in Collabora,
+  Paperless, and n8n with all workflows present and off.
 - All n8n workflows were off and none ran. Internet, mail and Pushover were out of reach.
 - Nothing was written to the live backups: no WAL of the drill's timeline in the archive, Velero location
   read-only, no backup deleted.
 - 16 GB are enough: 10 GB used, 84 % reserved.
 
-**Not covered:** working in Paperless and n8n by hand, `emergency` mode, eos.
+**Not covered:** `emergency` mode, eos.
+
+The VM was deleted after one hour; nothing was left in the Hetzner project.
