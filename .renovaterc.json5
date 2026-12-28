@@ -1,0 +1,68 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommits",
+    ":timezone(Europe/Berlin)",
+  ],
+  schedule: ["every weekend"],
+  minimumReleaseAge: "3 days",
+  // App versions are not here: Flux reads them from k8s-ops, where Renovate
+  // already updates them.
+  kubernetes: {
+    managerFilePatterns: ["/^kubernetes/.+\\.yaml$/"],
+  },
+  helmfile: {
+    managerFilePatterns: ["/^bootstrap/helmfile/crds\\.yaml$/"],
+  },
+  customManagers: [
+    {
+      customType: "regex",
+      description: "Talos version, kept in three places",
+      managerFilePatterns: ["/^talos/talenv\\.yaml$/", "/^terraform/[^/]+/variables\\.tf$/"],
+      matchStrings: [
+        "talosVersion: (?<currentValue>v\\S+)",
+        "variable \"talos_version\" \\{[^}]*?default\\s*=\\s*\"(?<currentValue>v[^\"]+)\"",
+      ],
+      depNameTemplate: "siderolabs/talos",
+      datasourceTemplate: "github-releases",
+    },
+    {
+      customType: "regex",
+      description: "Kubernetes version of the node",
+      managerFilePatterns: ["/^talos/talenv\\.yaml$/"],
+      matchStrings: ["kubernetesVersion: (?<currentValue>v\\S+)"],
+      depNameTemplate: "kubernetes/kubernetes",
+      datasourceTemplate: "github-releases",
+    },
+    {
+      customType: "regex",
+      description: "Manifests loaded from a tag on raw.githubusercontent.com",
+      managerFilePatterns: ["/(^|/)kustomization\\.yaml$/"],
+      matchStrings: [
+        "https://raw\\.githubusercontent\\.com/(?<depName>[^/\\s]+/[^/\\s]+)/(?<currentValue>v\\d[^/\\s]*)/",
+      ],
+      datasourceTemplate: "github-releases",
+    },
+  ],
+  packageRules: [
+    {
+      description: "Merge minor and patch updates once the checks are green. Never without them: a broken restore shows up only in an emergency.",
+      matchUpdateTypes: ["minor", "patch", "pin", "pinDigest", "digest"],
+      automerge: true,
+      automergeType: "pr",
+    },
+    {
+      description: "The node stays on what the live cluster runs. Merge by hand after the live upgrade, best followed by a drill.",
+      groupName: "Talos and Kubernetes",
+      matchPackageNames: ["siderolabs/talos", "kubernetes/kubernetes"],
+      automerge: false,
+    },
+    {
+      description: "These create the VM or restore the data, and the checks only render or validate them",
+      matchDepNames: ["hetznercloud/hcloud", "eoscloud/eoscloud", "hcloud", "eoscloud", "docker.io/alpine/k8s", "rancher/local-path-provisioner"],
+      automerge: false,
+    },
+  ],
+}

@@ -64,6 +64,12 @@ lists every component by name; nothing new in k8s-ops ends up here by itself.
 
 Step by step: [docs/runbook.md](docs/runbook.md).
 
+## Updates and releases
+
+App versions follow k8s-ops. Renovate updates the rest: small updates merge once the checks pass, while
+Talos, Kubernetes and whatever touches the VM or the data wait for a review. A release is published on
+the first of each month if the checks pass. It is a snapshot for reference; a restore uses `main`.
+
 ## Borrowing from this
 
 It restores my cluster, so it does not run elsewhere as it is: it needs the backups, the age key and

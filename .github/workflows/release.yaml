@@ -1,0 +1,40 @@
+---
+name: "Release"
+
+# A monthly snapshot, named year.month.number like in k8s-ops. It is only
+# published if everything still renders against the current k8s-ops.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 1 * *"
+
+permissions: {}
+
+concurrency:
+  group: release
+
+jobs:
+  check:
+    uses: ./.github/workflows/check.yaml
+    permissions:
+      contents: read
+
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: "${{ github.token }}"
+          GH_REPO: "${{ github.repository }}"
+        run: |
+          set -euo pipefail
+          month="$(date -u +%Y.%-m)"
+          last="$(gh api --paginate "repos/${GH_REPO}/releases" --jq '.[].tag_name' |
+              grep -xE "${month//./\\.}\.[0-9]+" | sort -V | tail -1 || true)"
+          if [ -n "${last}" ]; then number=$((${last##*.} + 1)); else number=0; fi
+          ops="$(gh api repos/cypr0/k8s-ops/commits/main --jq .sha)"
+          gh release create "${month}.${number}" --target "${GITHUB_SHA}" --generate-notes --notes \
+              "Checked against [k8s-ops ${ops:0:8}](https://github.com/cypr0/k8s-ops/commit/${ops}). A restore always uses the current \`main\` of both repositories, not this snapshot."
