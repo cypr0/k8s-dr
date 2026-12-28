@@ -1,8 +1,13 @@
 # k8s-dr
 
-Restores the most important services of [k8s-ops](https://github.com/cypr0/k8s-ops) from their
-backups on a single rented VM, for the day the Proxmox host is gone. Two providers are prepared, so
-that one of them may be unavailable: [eos](https://docs.eoscloud.io) (netcup) and
+**Disaster recovery for a homelab Kubernetes cluster:** three commands turn an empty rented VM into a
+working copy of the most important services, restored from their off-site backups. The first
+unattended drill took 19 minutes.
+
+This is the companion to [k8s-ops](https://github.com/cypr0/k8s-ops), my homelab cluster on Talos
+Linux, managed with Flux. All of it runs on one Proxmox server. This repository is for the day that
+server is gone, and for rehearsing that day while it still runs. Two providers are prepared, so that
+one of them may be unavailable: [eos](https://docs.eoscloud.io) (netcup) and
 [Hetzner Cloud](https://docs.hetzner.com/cloud/).
 
 What comes back: **Nextcloud** (with Collabora, Whiteboard, full-text search, ClamAV),
@@ -58,3 +63,26 @@ lists every component by name; nothing new in k8s-ops ends up here by itself.
 | `scripts/check.sh` | renders everything and asserts the guard rails (`just check`) |
 
 Step by step: [docs/runbook.md](docs/runbook.md).
+
+## Borrowing from this
+
+It restores my cluster, so it does not run elsewhere as it is: it needs the backups, the age key and
+the 1Password items behind k8s-ops. These parts may still save you time:
+
+- **Talos on a provider without a Talos image**, through kexec from cloud-init:
+  [`terraform/shared/`](terraform/shared/user-data.yaml.tftpl)
+- **Flux using another repository as its source**, with patches for a single node without NFS:
+  [`kubernetes/base/ks/`](kubernetes/base/ks)
+- **A drill next to the live cluster** that cannot write to its backups, send mail or run its
+  automations: [`kubernetes/guard/`](kubernetes/guard) and the assertions in
+  [`scripts/check.sh`](scripts/check.sh)
+- **A Velero restore that checks itself** against the backup, byte by byte:
+  [`kubernetes/restore/`](kubernetes/restore)
+- **What went wrong the first time:** [docs/drills.md](docs/drills.md)
+
+## License
+
+[WTFPL](LICENSE): do what the fuck you want to. No warranty of any kind; try it on a VM you can
+throw away. `bootstrap/helmfile/` comes from
+[onedr0p/cluster-template](https://github.com/onedr0p/cluster-template) and stays under its
+[MIT license](bootstrap/helmfile/LICENSE).
